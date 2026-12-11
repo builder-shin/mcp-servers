@@ -22,3 +22,6 @@ build/
 
 # 로그
 *.log
+
+# MCP 서버 결과물
+nano-banana-output/
