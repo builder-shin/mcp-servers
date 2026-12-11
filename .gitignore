@@ -1,0 +1,24 @@
+# OS / 편집기
+.DS_Store
+.idea/
+.vscode/
+
+# 비밀값: 예시 파일만 커밋
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+
+# 로그
+*.log
