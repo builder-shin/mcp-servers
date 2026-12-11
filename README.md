@@ -13,4 +13,4 @@ servers/
 
 | 이름 | 설명 |
 | --- | --- |
-| (아직 없음) | |
+| [nano-banana](servers/nano-banana) | 나노 바나나 3 이미지 생성·편집·업스케일·SVG |
