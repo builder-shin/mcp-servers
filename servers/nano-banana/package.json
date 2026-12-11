@@ -1,13 +1,42 @@
 {
-  "name": "nano-banana-mcp",
+  "name": "@builder-shin/nano-banana-mcp",
   "version": "0.1.0",
-  "description": "나노 바나나 3(gemini-nano-banana-3) MCP 서버",
+  "description": "MCP server for Google Nano Banana 3 (gemini-nano-banana-3): generate, edit, compose, mask edit, upscale and layered SVG",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "gemini",
+    "nano-banana",
+    "image-generation"
+  ],
+  "license": "MIT",
+  "author": "builder-shin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/builder-shin/mcp-servers.git",
+    "directory": "servers/nano-banana"
+  },
+  "homepage": "https://github.com/builder-shin/mcp-servers/tree/main/servers/nano-banana",
+  "type": "module",
+  "bin": {
+    "nano-banana-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "start": "node src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
     "test": "node --test",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
-  "type": "module",
   "dependencies": {
     "@google/genai": "^3.9.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -16,9 +45,5 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
-  },
-  "private": true,
-  "engines": {
-    "node": ">=22.18"
   }
 }

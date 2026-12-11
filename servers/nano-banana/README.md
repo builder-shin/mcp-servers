@@ -17,50 +17,55 @@
 
 ## 설치
 
-Node.js 22.18 이상이 필요하다. TypeScript를 빌드 없이 바로 실행한다.
+Node.js 22 이상이 필요하다. npm에서 받아 `npx`로 실행하므로 따로 설치하지 않아도 된다.
+
+### API 키
+
+결제가 연결된 키를 [Google AI Studio](https://aistudio.google.com/apikey)에서 발급해 `~/.config/nano-banana-mcp/.env`에 넣는다.
 
 ```bash
-cd servers/nano-banana && npm install
+mkdir -p ~/.config/nano-banana-mcp && echo 'GEMINI_API_KEY=여기에_키' > ~/.config/nano-banana-mcp/.env
 ```
+
+이 파일을 쓰면 MCP 설정에 키를 적지 않아도 된다. 설정의 `env`에 `GEMINI_API_KEY`를 넣으면 그 값이 먼저 쓰인다.
+
+### Claude Code
 
 ```bash
-cp .env.example .env
+claude mcp add nano-banana --scope user -- npx -y @builder-shin/nano-banana-mcp
 ```
 
-`.env`의 `GEMINI_API_KEY`에 결제가 연결된 키를 넣는다. 키는 [Google AI Studio](https://aistudio.google.com/apikey)에서 발급한다.
+### Claude 데스크톱 앱 등 다른 클라이언트
 
-## MCP 클라이언트에 등록
-
-Claude Code:
-
-```bash
-claude mcp add nano-banana --scope user -- node "/절대/경로/servers/nano-banana/src/index.ts"
-```
-
-다른 클라이언트(Claude Desktop 등) 설정 파일:
+설정 파일(macOS의 Claude 앱은 `~/Library/Application Support/Claude/claude_desktop_config.json`)에 넣는다.
 
 ```json
 {
   "mcpServers": {
     "nano-banana": {
-      "command": "node",
-      "args": ["/절대/경로/servers/nano-banana/src/index.ts"],
-      "env": { "GEMINI_API_KEY": "..." }
+      "command": "npx",
+      "args": ["-y", "@builder-shin/nano-banana-mcp"]
     }
   }
 }
 ```
 
-`.env`를 만들었다면 `env` 항목은 빼도 된다.
+앱이 `npx`를 못 찾으면 `command`에 `which npx`로 확인한 절대 경로를 넣고, `"env": { "PATH": "<node가 있는 폴더>:/usr/bin:/bin" }`를 더한다.
 
 ## 환경변수
 
 | 이름 | 필수 | 설명 |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | 예 | 유료 Gemini API 키 |
+| `GEMINI_API_KEY` | 예 | 유료 Gemini API 키. 없으면 `~/.config/nano-banana-mcp/.env`에서 읽는다 |
 | `NANO_BANANA_OUTPUT_DIR` | 아니요 | 결과 저장 폴더. 기본값은 작업 폴더의 `nano-banana-output`이고, 작업 폴더가 `/`면 홈 폴더 아래에 만든다 |
 
 ## 개발
+
+저장소에서는 빌드 없이 TypeScript를 바로 실행한다(Node 22.18 이상). 개발용 키는 `servers/nano-banana/.env`에 둬도 된다.
+
+```bash
+npm install && npm start
+```
 
 ```bash
 npm test
@@ -69,3 +74,5 @@ npm test
 ```bash
 npm run typecheck
 ```
+
+배포는 `npm publish`로 한다. `prepublishOnly`가 타입 검사, 테스트, 빌드(`dist/`)를 차례로 돌린다.

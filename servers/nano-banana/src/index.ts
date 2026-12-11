@@ -12,10 +12,15 @@ import {
   collectOutputs, generateRequest, imagePart, maskEditRequest, svgRequest, upscaleRequest,
 } from "./nano.ts";
 
-try {
-  process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)));
-} catch {
-  // .env가 없으면 MCP 클라이언트 설정의 env를 쓴다.
+// 키는 MCP 설정의 env, 서버 폴더의 .env(개발용), ~/.config/nano-banana-mcp/.env(npx 설치용) 순으로 찾는다.
+// 이미 있는 환경변수는 덮어쓰지 않으므로 앞쪽이 이긴다.
+const ENV_FILE = join(homedir(), ".config", "nano-banana-mcp", ".env");
+for (const file of [fileURLToPath(new URL("../.env", import.meta.url)), ENV_FILE]) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    // 파일이 없으면 넘어간다.
+  }
 }
 
 // 이보다 큰 결과는 대화에 이미지로 싣지 않고 파일 경로만 돌려준다.
@@ -29,7 +34,7 @@ function defaultDir(): string {
 let client: GoogleGenAI | undefined;
 function ai(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY가 없다. servers/nano-banana/.env나 MCP 설정의 env에 유료 API 키를 넣어라.");
+  if (!apiKey) throw new Error(`GEMINI_API_KEY가 없다. ${ENV_FILE}에 GEMINI_API_KEY=키 한 줄을 넣거나 MCP 설정의 env에 유료 API 키를 넣어라.`);
   // 투명 배경·레이어·업스케일·SVG·8K는 v1beta 전용이고, 큰 작업은 수 분 걸린다.
   return (client ??= new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", timeout: 300_000 } }));
 }
