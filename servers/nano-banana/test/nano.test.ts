@@ -70,7 +70,7 @@ test("model_output의 이미지·SVG만 저장하고 생각 단계 이미지는 
   }, dir);
   assert.equal(out.id, "int-1");
   assert.deepEqual(out.texts, ["레이어 0: 배경"]);
-  assert.deepEqual(out.searchSuggestions, ["<div/>"]);
+  assert.equal(await readFile(out.searchSuggestions[0], "utf8"), "<div/>");
   assert.deepEqual(out.files.map((f) => f.path.split(".").pop()), ["png", "svg"]);
   assert.equal(await readFile(out.files[1].path, "utf8"), "<svg/>");
 });

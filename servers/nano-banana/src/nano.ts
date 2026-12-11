@@ -158,7 +158,7 @@ export interface Collected {
   files: SavedFile[];
   uris: string[];
   texts: string[];
-  searchSuggestions: string[];
+  searchSuggestions: string[]; // 저장한 HTML 파일 경로
 }
 
 // 응답의 model_output 단계에서 이미지·SVG를 파일로 저장하고 텍스트를 모은다. 생각(thought) 단계의 중간 이미지는 버린다.
@@ -167,7 +167,14 @@ export async function collectOutputs(interaction: Json, outDir: string): Promise
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   for (const step of (interaction.steps as Json[] | undefined) ?? []) {
     if (step.type === "google_search_result") {
-      for (const r of (step.result as Json[] | undefined) ?? []) if (r.search_suggestions) out.searchSuggestions.push(r.search_suggestions as string);
+      // 검색 제안 HTML은 CSS 포함 수 KB라서 대화에 싣지 않고 파일로 둔다.
+      for (const r of (step.result as Json[] | undefined) ?? []) {
+        if (!r.search_suggestions) continue;
+        await mkdir(outDir, { recursive: true });
+        const path = join(outDir, `nano-banana-${stamp}-search-${out.searchSuggestions.length + 1}.html`);
+        await writeFile(path, r.search_suggestions as string);
+        out.searchSuggestions.push(path);
+      }
     }
     if (step.type !== "model_output") continue;
     if (step.error) throw new Error(`모델 오류: ${JSON.stringify(step.error)}`);

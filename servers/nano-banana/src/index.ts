@@ -49,7 +49,7 @@ async function run(request: Record<string, unknown>, dir: string | undefined) {
     ...out.files.map((f) => `저장: ${f.path} (${f.mime})`),
     ...out.uris.map((u) => `URI: ${u}`),
     ...(out.texts.length ? ["", "모델 응답:", ...out.texts] : []),
-    ...(out.searchSuggestions.length ? ["", "구글 검색 제안(사용자에게 보여줘야 함, HTML):", ...out.searchSuggestions] : []),
+    ...(out.searchSuggestions.length ? ["", "구글 검색 제안 HTML (구글 정책상 사용자에게 보여줘야 함):", ...out.searchSuggestions.map((p) => `저장: ${p}`)] : []),
   ];
   if (!out.files.length && !out.uris.length) lines.push("", "이미지가 나오지 않았다. 프롬프트가 안전 정책에 걸렸거나 모델이 텍스트만 돌려줬을 수 있다.");
   const previews = out.files
