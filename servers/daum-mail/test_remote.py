@@ -4,6 +4,7 @@ import hashlib
 import logging
 import os
 import sqlite3
+import ssl
 import tempfile
 import time
 import unittest
@@ -47,6 +48,38 @@ class ConfigurationTests(unittest.TestCase):
             run.return_value.stdout = '"acct"<blob>="local@example.com"'
             self.assertEqual(server.credentials()[0], "local@example.com")
             self.assertEqual(run.call_count, 2)
+
+
+class MailTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, ENV))
+
+    def assert_verified(self, context):
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+
+    def test_send(self):
+        with patch("server.smtplib.SMTP_SSL") as smtp:
+            send = smtp.return_value.__enter__.return_value.send_message
+            send.return_value = {}
+            self.assertTrue(server.send_email(["a@example.com"], "제목", "본문").startswith("보냈습니다"))
+            self.assert_verified(smtp.call_args.kwargs["context"])
+            send.return_value = {"b@example.com": (550, b"No such recipient")}
+            result = server.send_email(["a@example.com", "b@example.com"], "제목", "본문")
+            self.assertTrue(result.startswith("일부에게만"))
+            self.assertIn("b@example.com", result)
+
+    def test_search_metadata_after_header(self):
+        with patch("server.imaplib.IMAP4_SSL") as imap:
+            conn = imap.return_value
+            conn.select.return_value = ("OK", [])
+            conn.uid.side_effect = [("OK", [b"42 43"]), ("OK", [
+                (b"1 (UID 42 FLAGS () BODY[HEADER] {14}", b"Subject: old\r\n"), b")",
+                (b"2 (BODY[HEADER] {14}", b"Subject: new\r\n"), rb" UID 43 FLAGS (\Seen))"])]
+            found = server.search_emails()
+            self.assert_verified(imap.call_args.kwargs["ssl_context"])
+        self.assertEqual([(m["uid"], m["subject"], m["seen"]) for m in found],
+                         [("43", "new", True), ("42", "old", False)])
 
 
 class RemoteTests(unittest.TestCase):
@@ -262,6 +295,29 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self.rpc(third).status_code, 401)
         self.assertEqual(self.refresh(client, third).status_code, 400)
         self.assertEqual(self.rpc(independent).status_code, 200)
+
+    def test_refresh_needs_grant(self):
+        r = self.http.post("/register", json=dict(redirect_uris=[CALLBACK], grant_types=["authorization_code"],
+                                                token_endpoint_auth_method="none"))
+        self.assertEqual(r.status_code, 201)
+        self.assertNotIn("refresh_token", self.tokens({"client_id": r.json()["client_id"]}))
+
+    def test_refresh_keeps_scope(self):
+        r = self.http.post("/register", json=dict(redirect_uris=[CALLBACK], scope="read write",
+                                                token_endpoint_auth_method="none"))
+        self.assertEqual(r.status_code, 201)
+        client = {"client_id": r.json()["client_id"]}
+        tokens = self.exchange(client, self.code(client, scope="read write")).json()
+        narrow = self.refresh(client, tokens, scope="read").json()
+        self.assertEqual(narrow["scope"], "read")
+        wide = self.refresh(client, narrow, scope="read write")
+        self.assertEqual((wide.status_code, wide.json()["scope"]), (200, "read write"))
+
+    def test_default_port_host(self):
+        tokens = self.tokens(self.register())
+        self.assertEqual(self.rpc(tokens, Host="mail.example:443").status_code, 200)
+        self.assertEqual(self.http.get("/.well-known/oauth-authorization-server",
+                                      headers={"Host": "mail.example:443"}).status_code, 200)
 
     def test_revoke(self):
         client = self.register()

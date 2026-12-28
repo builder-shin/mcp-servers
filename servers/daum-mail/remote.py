@@ -213,13 +213,13 @@ class Provider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken,
         return RefreshToken(token=refresh_token, **data) if data else None
 
     async def exchange_authorization_code(self, client, authorization_code):
-        return self.issue(client.client_id, authorization_code.code, "code", authorization_code.scopes)
+        return self.issue(client, authorization_code.code, "code", authorization_code.scopes, authorization_code.scopes)
 
     async def exchange_refresh_token(self, client, refresh_token, scopes):
-        return self.issue(client.client_id, refresh_token.token, "refresh", scopes)
+        return self.issue(client, refresh_token.token, "refresh", scopes, refresh_token.scopes)
 
-    def issue(self, client_id, value, kind, scopes):
-        now = int(time.time())
+    def issue(self, client, value, kind, scopes, granted):
+        now, client_id = int(time.time()), client.client_id
         access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         consume = "DELETE FROM tokens" if kind == "code" else "UPDATE tokens SET kind = 'spent'"
         with closing(self.database()) as db, db:
@@ -232,10 +232,15 @@ class Provider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken,
             family = row["family"]
             db.execute("DELETE FROM tokens WHERE family = ? AND kind = 'access'", (family,))
             db.execute("DELETE FROM tokens WHERE expires <= ?", (now,))
-            for token, name, ttl in ((access, "access", ACCESS_TTL), (refresh, "refresh", REFRESH_TTL)):
+            issued = [(access, "access", ACCESS_TTL, scopes)]
+            if "refresh_token" in client.grant_types:
+                issued.append((refresh, "refresh", REFRESH_TTL, granted))
+            else:
+                refresh = None
+            for token, name, ttl, scope in issued:
                 db.execute("INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?, ?)",
                            (digest(token), name, family, client_id, now + ttl, self.resource,
-                            json.dumps({"scopes": scopes})))
+                            json.dumps({"scopes": scope})))
         return OAuthToken(access_token=access, expires_in=ACCESS_TTL, refresh_token=refresh,
                           scope=" ".join(scopes) or None)
 
@@ -299,6 +304,7 @@ def create_app():
     # SDK는 도구 예외에 인수나 메일 서버 응답을 포함할 수 있다.
     logging.disable(logging.CRITICAL)
     host = urlsplit(issuer).netloc
+    hosts = [host] if urlsplit(issuer).port else [host, host + ":443"]
     directory = Path(os.getenv("DATA_DIR") or "/data")
     provider = Provider(issuer, directory, os.environ["LOGIN_PASSWORD"])
     auth = AuthSettings(
@@ -316,14 +322,15 @@ def create_app():
 
     app = mcp.streamable_http_app(
         stateless_http=True, json_response=True,
-        transport_security=TransportSecuritySettings(allowed_hosts=[host], allowed_origins=[issuer]),
+        transport_security=TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=[issuer]),
     )
     app.state.port = port
     app.router.redirect_slashes = False
 
     async def check_request(request, call_next):
         path = request.scope["path"].removeprefix(request.scope.get("root_path", ""))
-        if [h.lower() for h in request.headers.getlist("host")] != [host]:
+        sent = request.headers.getlist("host")
+        if len(sent) != 1 or sent[0].lower() not in hosts:
             return PlainTextResponse("Invalid Host", 421)
         resources = request.query_params.getlist("resource")
         if request.method == "POST" and path in ("/authorize", "/token", "/login", "/revoke"):

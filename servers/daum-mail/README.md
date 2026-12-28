@@ -40,8 +40,9 @@ Railway에 배포하는 방법:
 
 1. 이 저장소를 연결하고 Root Directory를 `/servers/daum-mail`로 정한다. `Dockerfile`로 빌드된다.
 2. 볼륨을 `/data`에 붙인다. 로그인 정보가 재배포 뒤에도 남는다.
-3. 아래 환경변수를 넣는다. 메일을 보내려면 SMTP가 열린 Pro 이상 요금제가 필요하다.
-4. ChatGPT의 플러그인 > 추가 > 사용자 지정 MCP 서버 추가에 `<PUBLIC_URL>/mcp`를 넣고 인증을 OAuth로 고른다.
+3. Settings > Networking에서 공개 도메인을 만든다. 이 주소를 `PUBLIC_URL`로 쓴다.
+4. 아래 환경변수를 넣는다. 메일을 보내려면 SMTP가 열린 Pro 이상 요금제가 필요하다.
+5. ChatGPT의 플러그인 > 추가 > 사용자 지정 MCP 서버 추가에 `<PUBLIC_URL>/mcp`를 넣고 인증을 OAuth로 고른다.
 
 로그인 시도 횟수를 메모리에서 세므로 인스턴스는 하나만 띄운다. `LOGIN_PASSWORD`를 바꾸면 기존 연결이 모두 끊긴다.
 
@@ -65,5 +66,5 @@ uv run --with-requirements requirements.txt python selftest.py
 ```
 
 ```bash
-uv run --with-requirements requirements.txt --with httpx python -m unittest test_remote
+uv run --with-requirements requirements.txt python -m unittest test_remote
 ```

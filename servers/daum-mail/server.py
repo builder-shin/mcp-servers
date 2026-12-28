@@ -17,6 +17,7 @@ import imaplib
 import os
 import re
 import smtplib
+import ssl
 import subprocess
 from email.message import EmailMessage
 from email.policy import SMTP
@@ -88,7 +89,7 @@ def quote(s: str) -> str:
 
 def connect(mailbox: str | None = None) -> imaplib.IMAP4_SSL:
     user, pw = credentials()
-    conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=30)
+    conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, ssl_context=ssl.create_default_context(), timeout=30)
     conn.login(user, pw)
     if mailbox is not None:
         typ, data = conn.select(quote(mutf7_encode(mailbox)), readonly=True)
@@ -174,10 +175,12 @@ def search_emails(mailbox: str = "INBOX", text: str | None = None, from_addr: st
         typ, rows = conn.uid("FETCH", b",".join(uids).decode(),
                              "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])")
         result = {}
-        for row in rows:
+        for i, row in enumerate(rows):
             if not isinstance(row, tuple):
                 continue
-            meta = row[0].decode()
+            # UID와 FLAGS는 헤더 뒤에 별도 항목으로 올 수도 있다.
+            tail = rows[i + 1] if i + 1 < len(rows) and isinstance(rows[i + 1], bytes) else b""
+            meta = (row[0] + b" " + tail).decode()
             uid = re.search(r"UID (\d+)", meta).group(1)
             h = email.message_from_bytes(row[1])
             result[uid] = {
@@ -255,9 +258,11 @@ def send_email(to: list[str], subject: str, body: str, cc: list[str] | None = No
         raise ValueError("받는 사람이 없습니다.")
     user, pw = credentials()
     msg = compose(user, to, subject, body, cc)
-    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30) as s:
+    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30, context=ssl.create_default_context()) as s:
         s.login(user, pw)
-        s.send_message(msg)
+        refused = s.send_message(msg)
+    if refused:
+        return f"일부에게만 보냈습니다. 메일 서버가 거부한 주소: {', '.join(refused)}. 나머지에게는 이미 보냈으니 다시 보내지 마세요."
     return f"보냈습니다: {', '.join(to + (cc or []))}"
 
 
