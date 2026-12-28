@@ -185,6 +185,17 @@ class RemoteTests(unittest.TestCase):
             "read_email": {"readOnlyHint": True},
             "save_draft": {"readOnlyHint": False, "destructiveHint": False},
             "send_email": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": True},
+            **{name: {"readOnlyHint": True} for name in (
+                "mailbox_status", "list_mailbox_details", "search_emails_page", "list_attachments",
+                "read_attachment", "list_drafts",
+            )},
+            **{name: {"readOnlyHint": False, "destructiveHint": False} for name in (
+                "create_mailbox", "copy_emails", "set_email_flags", "save_reply_draft", "save_forward_draft",
+            )},
+            **{name: {"readOnlyHint": False, "destructiveHint": True} for name in (
+                "rename_mailbox", "move_emails", "archive_emails", "trash_emails", "update_draft",
+            )},
+            "send_draft": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": True},
         })
 
         def fake_list():
