@@ -13,4 +13,5 @@ servers/
 
 | 이름 | 설명 |
 | --- | --- |
+| [daum-mail](servers/daum-mail) | 다음 메일 검색·읽기·초안 저장·발송 (로컬 stdio, 원격 OAuth) |
 | [nano-banana](servers/nano-banana) | 나노 바나나 3 이미지 생성·편집·업스케일·SVG |
