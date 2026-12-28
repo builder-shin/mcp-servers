@@ -4,13 +4,34 @@
 
 ## 도구
 
+기존 5개 도구와 호환되며, 로컬/원격에서 동일한 22개 도구를 제공한다.
+
 | 도구 | 하는 일 |
 | --- | --- |
-| `list_mailboxes` | 메일함 이름 목록 |
-| `search_emails` | 제목·보낸 사람·날짜로 메일 찾기 |
-| `read_email` | 메일 본문 읽기 (첨부는 이름만) |
-| `save_draft` | 보내지 않고 임시보관함에 저장 |
-| `send_email` | 텍스트 메일 보내기 |
+| `list_mailboxes`, `list_mailbox_details`, `mailbox_status` | 메일함 목록, 전체/안 읽은 메일 수, UIDVALIDITY |
+| `search_emails` | 기존 제목·보낸 사람·날짜 검색 (최근 결과 1~100개) |
+| `search_emails_page` | 제목, 발신자, 수신자, 본문, 첨부 유무, 날짜 범위, 안 읽음/별표 기준 검색, 페이지 이동 |
+| `read_email`, `list_attachments`, `read_attachment` | 본문 및 첨부 목록/첨부 Base64 조회 (기본 512KB, 최대 2MB) |
+| `create_mailbox`, `rename_mailbox` | 메일함 생성/이름 변경 |
+| `copy_emails`, `move_emails` | 명시한 UID 최대 500개를 다른 메일함에 복사/이동 |
+| `set_email_flags` | 읽음/안 읽음, 별표 추가/해제 |
+| `archive_emails`, `trash_emails` | 보관함/휴지통으로 이동 (영구 삭제 없음) |
+| `save_draft`, `list_drafts`, `update_draft` | 초안 저장, 페이지 조회, 텍스트 초안 수정 |
+| `save_reply_draft`, `save_forward_draft` | 답장·전달 초안 저장 (전달은 원문을 .eml 첨부로 보존) |
+| `send_email`, `send_draft` | 사용자 승인 후 발송 |
+
+### 대량 분류 사용 순서
+
+1. `list_mailboxes`와 `mailbox_status`로 원본/대상 메일함을 확인한다.
+2. 필요한 경우 `create_mailbox`로 대상 메일함을 만든다.
+3. `search_emails_page`로 원본 메일함을 검색한다. `next_before_uid`가 있으면 같은 검색 조건과 `uidvalidity`, `before_uid=next_before_uid`로 이어서 조회한다. 본문/첨부 검색은 페이지당 최대 25개를 조회하고 20MB 초과/크기 불명은 `body_skipped_uids`에 보고한다. 결과가 비어도 다음 페이지가 있을 수 있다.
+4. 검색 결과의 해당 UID와 `uidvalidity`를 사용해 `move_emails` 또는 `copy_emails`를 호출한다. 메일의 UID는 메일함 별로 다르므로 이동 후 필요한 경우 대상 메일함을 다시 조회한다.
+5. 원본/대상 상태와 검색 결과를 다시 확인한다. 쓰기 실패 후 무작정 재시도하면 복사 중복 등이 생길 수 있으므로 실제 상태를 먼저 확인한다.
+
+다음 메일은 Gmail의 복수 라벨과 달리 IMAP 폴더 방식이다. 원본을 유지하려면 복사를 사용한다.
+이동은 IMAP 서버에서 MOVE를 지원할 때만 직접 실행하고, UIDPLUS를 지원하면 COPY 후 지정 UID만 제거한다. 둘 다 지원하지 않으면 원본을 변경하지 않고 오류로 종료한다. 전체 EXPUNGE는 호출하지 않는다. 보관함/휴지통 이름은 계정별 차이가 있을 수 있으니 목록에서 확인한다.
+
+쓰기 작업은 지정 메일함/UID/UIDVALIDITY에 한정된다. 모든 조회는 읽음 표시를 바꾸지 않는다. 첨부/HTML 초안의 편집은 기존 내용을 잃지 않도록 제한한다. 실제 다음 메일의 MOVE/UIDPLUS 지원 여부는 계정별 실서버에서 확인해야 한다.
 
 다음 메일 설정에서 IMAP/SMTP 사용을 켜고 앱 비밀번호를 발급해야 한다.
 
@@ -66,5 +87,5 @@ uv run --with-requirements requirements.txt python selftest.py
 ```
 
 ```bash
-uv run --with-requirements requirements.txt python -m unittest test_remote
+uv run --with-requirements requirements.txt python -m unittest -v
 ```
