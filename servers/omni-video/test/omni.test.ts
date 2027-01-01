@@ -43,7 +43,11 @@ test("편집·연장은 이전 결과나 올린 영상 중 하나를 쓴다", ()
   const e = editRequest({ prompt: "지워", previous_interaction_id: "prev" });
   assert.equal(e.input, "지워");
   assert.equal(e.previous_interaction_id, "prev");
-  assert.deepEqual(e.generation_config, { video_config: { task: "edit" } });
+  assert.ok(!("generation_config" in e), "이전 결과와 task를 함께 보내면 API가 거부한다");
+  assert.deepEqual(editRequest({ prompt: "지워", video_uri: "u", video_mime: "video/mp4" }).generation_config, { video_config: { task: "edit" } });
+  const p = extendRequest({ prompt: "계속", previous_interaction_id: "prev" });
+  assert.equal(p.input, "Extend this video. 계속");
+  assert.ok(!("generation_config" in p));
   const x = extendRequest({ prompt: "계속", video_uri: "u", video_mime: "video/mp4", duration: 3 });
   assert.deepEqual(x.input, [{ type: "video", uri: "u", mime_type: "video/mp4" }, { type: "text", text: "계속" }]);
   assert.deepEqual(x.generation_config, { video_config: { task: "extend" } });

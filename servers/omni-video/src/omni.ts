@@ -44,7 +44,8 @@ function request(a: { previous_interaction_id?: string }, input: string | Json[]
     previous_interaction_id: a.previous_interaction_id,
     // 영상은 인라인 권장 한도(4MB)를 쉽게 넘으므로 항상 URI로 받는다.
     response_format: clean({ type: "video", delivery: "uri", ...format }),
-    generation_config: task && { video_config: { task } },
+    // previous_interaction_id와 task를 함께 보내면 400이 난다.
+    generation_config: task && !a.previous_interaction_id ? { video_config: { task } } : undefined,
   });
 }
 
@@ -94,7 +95,9 @@ export function editRequest(a: SourceArgs): Json {
 }
 
 export function extendRequest(a: SourceArgs & { duration?: number }): Json {
-  return request(a, sourceInput(a), { duration: seconds(a.duration), resolution: a.resolution }, "extend");
+  // 이전 결과를 이어 갈 때는 task를 못 쓰므로, 편집이 아니라 연장이라는 것을 프롬프트로 알린다.
+  const input = a.previous_interaction_id ? `Extend this video. ${a.prompt}` : sourceInput(a);
+  return request(a, input, { duration: seconds(a.duration), resolution: a.resolution }, "extend");
 }
 
 function seconds(n: number | undefined): string | undefined {
